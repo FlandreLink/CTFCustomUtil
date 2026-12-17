@@ -1,7 +1,7 @@
 ﻿# CMakeList.txt: CTFCustomUtil 的 CMake 项目，在此处包括源代码并定义
 # 项目特定的逻辑。
 #
-cmake_minimum_required (VERSION 3.8)
+cmake_minimum_required (VERSION 3.20)
 project(CTFCustomUtil VERSION 0.1.0 LANGUAGES CXX)
 
 message(STATUS "CMAKE_CURRENT_SOURCE_DIR = ${CMAKE_CURRENT_SOURCE_DIR}")
