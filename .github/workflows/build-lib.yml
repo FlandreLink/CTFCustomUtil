@@ -33,7 +33,18 @@ jobs:
       - name: Stage release package
         shell: pwsh
         run: |
-          $pkgName = "CTFCustomUtil-win64-msvc-release"
+          $tagSuffix = if ("${{ github.ref_type }}" -eq "tag") {
+            "${{ github.ref_name }}"
+          } elseif ("${{ inputs.version_tag }}") {
+            "${{ inputs.version_tag }}"
+          } else {
+            "snapshot"
+          }
+
+          # 若 Tag 里带斜杠等路径字符，顺手替换为短横线，避免文件名非法
+          $safeSuffix = $tagSuffix -replace '[\\/:*?"<>|]', '-'
+    
+          $pkgName = "CTFCustomUtil-win64-msvc-release-$safeSuffix"
           $stageDir = Join-Path $env:RUNNER_TEMP $pkgName
           New-Item -ItemType Directory -Force -Path "$stageDir/include" | Out-Null
           New-Item -ItemType Directory -Force -Path "$stageDir/lib/Release" | Out-Null
