@@ -1,0 +1,72 @@
+name: Build CTFCustomUtil Lib
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: "Version label for manual build"
+        required: false
+        default: "dev-snapshot"
+
+jobs:
+  build-windows-x64:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC developer environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure CMake
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build Release static library
+        run: cmake --build build --config Release --target CTFCustomUtil
+
+      - name: Stage release package
+        shell: pwsh
+        run: |
+          $pkgName = "CTFCustomUtil-win64-msvc-release"
+          $stageDir = Join-Path $env:RUNNER_TEMP $pkgName
+          New-Item -ItemType Directory -Force -Path "$stageDir/include" | Out-Null
+          New-Item -ItemType Directory -Force -Path "$stageDir/lib/Release" | Out-Null
+
+          Copy-Item -Path "include/*" -Destination "$stageDir/include" -Recurse -Force
+
+          $libPath = Get-ChildItem -Path "build" -Filter "CTFCustomUtil.lib" -Recurse | Select-Object -First 1
+          if (-not $libPath) {
+            throw "CTFCustomUtil.lib was not found under build/"
+          }
+          Copy-Item -Path $libPath.FullName -Destination "$stageDir/lib/Release/CTFCustomUtil.lib" -Force
+
+          $ver = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "${{ inputs.version_tag }}" }
+          @(
+            "version=$ver"
+            "commit=${{ github.sha }}"
+            "config=Release"
+            "arch=x64"
+          ) | Set-Content -Path "$stageDir/version.txt" -Encoding UTF8
+
+          Compress-Archive -Path "$stageDir/*" -DestinationPath "$env:RUNNER_TEMP/$pkgName.zip" -Force
+          Write-Host "PACKAGED_ZIP=$env:RUNNER_TEMP/$pkgName.zip" | Out-Null
+          "zip_path=$env:RUNNER_TEMP/$pkgName.zip" >> $env:GITHUB_OUTPUT
+        id: package
+
+      - name: Upload build artifact (for Actions run inspection)
+        uses: actions/upload-artifact@v4
+        with:
+          name: CTFCustomUtil-win64-msvc-release
+          path: ${{ steps.package.outputs.zip_path }}
+
+      - name: Publish to GitHub Release (on tag push)
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.package.outputs.zip_path }}
